@@ -2,7 +2,7 @@ import json
 import logging
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 
 load_dotenv()
 
@@ -13,6 +13,11 @@ from llm_client import summarize_repo
 from repo_fetcher import fetch_repo_content
 
 app = Flask(__name__)
+
+
+@app.get("/")
+def index():
+    return send_from_directory("static", "index.html")
 
 
 def _error(message: str, status_code: int):

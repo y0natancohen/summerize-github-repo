@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub Repo Summarizer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --primary: #238636;
+      --primary-hover: #2ea043;
+      --accent: #1f6feb;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --error-bg: #3d1012;
+      --error-border: #f85149;
+      --error-text: #f85149;
+      --tag-bg: #1c2d3e;
+      --tag-text: #58a6ff;
+      --tag-border: #1f6feb;
+      --radius: 8px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px 64px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header svg {
+      width: 48px;
+      height: 48px;
+      fill: var(--text);
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+    }
+
+    header p {
+      color: var(--text-muted);
+      margin-top: 8px;
+      font-size: 1rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="url"] {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 0.95rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="url"]::placeholder { color: var(--text-muted); }
+    input[type="url"]:focus { border-color: var(--accent); }
+
+    button#summarize-btn {
+      background: var(--primary);
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 10px 20px;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    button#summarize-btn:hover:not(:disabled) { background: var(--primary-hover); }
+    button#summarize-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Loader */
+    .loader {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 32px 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Error */
+    .error-box {
+      display: none;
+      margin-top: 16px;
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      border-radius: var(--radius);
+      color: var(--error-text);
+      font-size: 0.9rem;
+      padding: 12px 16px;
+    }
+
+    /* Result */
+    .result {
+      display: none;
+      margin-top: 24px;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .result-header {
+      background: #1c2128;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 20px;
+    }
+
+    .result-header svg { fill: var(--text-muted); flex-shrink: 0; }
+
+    .result-repo-url {
+      color: var(--accent);
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .result-repo-url:hover { text-decoration: underline; }
+
+    .result-body { padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+
+    .section-label {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .summary-text {
+      color: var(--text);
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag {
+      background: var(--tag-bg);
+      border: 1px solid var(--tag-border);
+      border-radius: 20px;
+      color: var(--tag-text);
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 3px 12px;
+    }
+
+    .structure-text {
+      color: var(--text);
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    footer {
+      margin-top: 48px;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <!-- GitHub Octocat-inspired icon -->
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12"/>
+    </svg>
+    <h1>GitHub Repo Summarizer</h1>
+    <p>Enter a public GitHub repository URL to get an AI-generated summary.</p>
+  </header>
+
+  <div class="card">
+    <div class="input-row">
+      <input
+        type="url"
+        id="repo-url"
+        placeholder="https://github.com/owner/repo"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button id="summarize-btn" type="button">Summarize</button>
+    </div>
+    <div class="loader" id="loader">
+      <div class="spinner"></div>
+      <span>Fetching and summarizing repository…</span>
+    </div>
+    <div class="error-box" id="error-box"></div>
+  </div>
+
+  <div class="result" id="result">
+    <div class="result-card">
+      <div class="result-header">
+        <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8Z"/></svg>
+        <a class="result-repo-url" id="result-repo-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <div class="result-body">
+        <div id="section-summary">
+          <div class="section-label">Summary</div>
+          <div class="summary-text" id="result-summary"></div>
+        </div>
+        <div id="section-tech">
+          <div class="section-label">Technologies</div>
+          <div class="tags" id="result-technologies"></div>
+        </div>
+        <div id="section-structure">
+          <div class="section-label">Structure</div>
+          <div class="structure-text" id="result-structure"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Powered by Nebius AI &amp; Llama 3</footer>
+
+  <script>
+    const urlInput = document.getElementById('repo-url');
+    const btn = document.getElementById('summarize-btn');
+    const loader = document.getElementById('loader');
+    const errorBox = document.getElementById('error-box');
+    const resultEl = document.getElementById('result');
+
+    function setLoading(on) {
+      btn.disabled = on;
+      loader.style.display = on ? 'flex' : 'none';
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+      resultEl.style.display = 'none';
+    }
+
+    function hideError() {
+      errorBox.style.display = 'none';
+    }
+
+    function showResult(data, url) {
+      const link = document.getElementById('result-repo-link');
+      link.href = url;
+      link.textContent = url.replace(/^https?:\/\//, '');
+
+      document.getElementById('result-summary').textContent = data.summary;
+      document.getElementById('result-structure').textContent = data.structure;
+
+      const tagsEl = document.getElementById('result-technologies');
+      tagsEl.innerHTML = '';
+      (data.technologies || []).forEach(tech => {
+        const span = document.createElement('span');
+        span.className = 'tag';
+        span.textContent = tech;
+        tagsEl.appendChild(span);
+      });
+
+      resultEl.style.display = 'block';
+    }
+
+    async function summarize() {
+      const url = urlInput.value.trim();
+      if (!url) {
+        showError("Please enter a GitHub repository URL.");
+        return;
+      }
+
+      hideError();
+      resultEl.style.display = 'none';
+      setLoading(true);
+
+      try {
+        const resp = await fetch('/summarize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ github_url: url }),
+        });
+
+        const data = await resp.json();
+
+        if (!resp.ok) {
+          showError(data.message || `Error ${resp.status}`);
+          return;
+        }
+
+        showResult(data, url);
+      } catch (err) {
+        showError("Network error. Please make sure the server is running.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    btn.addEventListener('click', summarize);
+    urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') summarize(); });
+  </script>
+</body>
+</html>
